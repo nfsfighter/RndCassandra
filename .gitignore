@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# VS Code
+.vscode/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+logs/
+*.log
+
+# Data
+data/raw/
+data/processed/
+
+# Environment
+.env
+
+# Docker
+*.pid
+
+# OS
+Thumbs.db
+.DS_Store
