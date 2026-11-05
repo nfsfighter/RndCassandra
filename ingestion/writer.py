@@ -18,19 +18,25 @@ dashboard queries hit one partition instead of scanning all devices.
 """
 
 import time
+from decimal import Decimal
 from typing import List, Dict, Any
 from cassandra.concurrent import execute_concurrent_with_args
 from ingestion.cassandra_client import get_session, prepare_statements, shutdown
 
 
 def _alert_hour(ts) -> str:
-    """YYYY-Www-HHH — ISO week + hour-of-week (0-167)."""
+    """YYYY-Www-HHH: ISO week + hour-of-week (0-167)."""
     iso_year, iso_week, iso_dow = ts.isocalendar()
-    return f"{iso_year}-W{iso_week:02d}-{(iso_dow-1)*24+ts.hour:03d}"
+    return f"{iso_year}-W{iso_week:02d}-{(iso_dow - 1) * 24 + ts.hour:03d}"
 
 
 def _severity(anomaly_type: str) -> str:
-    return "critical" if anomaly_type in {"pressure_high","pressure_low"} else "warning"
+    return "critical" if anomaly_type in {"pressure_high", "pressure_low"} else "warning"
+
+
+def _dec(value) -> Decimal:
+    """Convert via str so 2812.34 stays 2812.34 (not a long binary float)."""
+    return Decimal(str(value))
 
 
 class Writer:
@@ -42,38 +48,43 @@ class Writer:
         self.total_errors = 0
 
     def write_batch(self, rows: List[Dict[str, Any]], concurrency: int = 50):
-        # Primary readings insert
-        params = [(
-            r["device_id"], r["week_bucket"], r["reading_ts"],
-            r["pressure_psi"], r["temp_c"], r["flow_rate_bpd"],
-            r["anomaly_flag"], r["anomaly_type"],
-            r["site_id"], r["operator"],
-        ) for r in rows]
+        # 1. Primary readings insert
+        params = [
+            (
+                r["device_id"], r["week_bucket"], r["reading_ts"],
+                _dec(r["pressure_psi"]), _dec(r["temp_c"]), _dec(r["flow_rate_bpd"]),
+                r["anomaly_flag"], r["anomaly_type"],
+                r["site_id"], r["operator"],
+            )
+            for r in rows
+        ]
 
         results = execute_concurrent_with_args(
             self._session, self._stmts["insert_reading"],
-            params, concurrency=concurrency, raise_on_first_error=False
+            params, concurrency=concurrency, raise_on_first_error=False,
         )
-        errors = [r for ok, r in results if not ok]
+        errors = [res for ok, res in results if not ok]
         self.total_rows   += len(rows) - len(errors)
         self.total_errors += len(errors)
         if errors:
-            print(f"  ⚠  {len(errors)} errors in batch of {len(rows)}")
+            print(f"  ⚠  {len(errors)} errors in batch of {len(rows)}: {errors[0]}")
 
-        # Alert summary upsert — anomalous rows only
+        # 2. Alert counter increment, anomalous rows only
         alert_rows = [r for r in rows if r["anomaly_flag"]]
         if not alert_rows:
             return
 
-        alert_params = [(
-            r["pressure_psi"], r["temp_c"], r["flow_rate_bpd"],
-            r["site_id"], _alert_hour(r["reading_ts"]),
-            _severity(r["anomaly_type"]), r["device_id"],
-        ) for r in alert_rows]
+        alert_params = [
+            (
+                r["site_id"], _alert_hour(r["reading_ts"]),
+                _severity(r["anomaly_type"]), r["device_id"],
+            )
+            for r in alert_rows
+        ]
 
         execute_concurrent_with_args(
             self._session, self._stmts["upsert_alert"],
-            alert_params, concurrency=concurrency, raise_on_first_error=False
+            alert_params, concurrency=concurrency, raise_on_first_error=False,
         )
 
     def close(self):

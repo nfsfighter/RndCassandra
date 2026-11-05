@@ -13,4 +13,3 @@ WITH replication = {
 }
 AND durable_writes = true;
 
-DESCRIBE KEYSPACE oilfield_ks;

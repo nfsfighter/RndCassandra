@@ -15,19 +15,15 @@
 -- alert_hour format: YYYY-Www-HHH
 --   e.g. "2026-W30-042" = ISO week 30, hour 42 of that week (Mon=0, Sun=167)
 -- =============================================================================
-
 USE oilfield_ks;
 
 CREATE TABLE IF NOT EXISTS alert_summary_by_site (
-    site_id          text,
-    alert_hour       text,
-    severity         text,
-    device_id        text,
-    alert_count      int,
-    max_pressure_psi decimal,
-    avg_temp_c       decimal,
-    min_flow_bpd     decimal,
+    site_id      text,
+    alert_hour   text,
+    severity     text,
+    device_id    text,
+    alert_count  counter,
     PRIMARY KEY ((site_id, alert_hour), severity, device_id)
 )
 WITH CLUSTERING ORDER BY (severity DESC, device_id ASC)
-AND comment = 'Hourly pre-aggregated anomaly summary per site. Written at ingest time.';
+AND comment = 'Hourly anomaly counts per site. Counter table, written at ingest time.';

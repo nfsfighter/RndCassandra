@@ -1,8 +1,7 @@
 """
 setup/init_keyspace.py
 ======================
-One-time provisioning script. Creates the keyspace and all tables.
-Safe to re-run — all CQL uses IF NOT EXISTS.
+One-time, safe to re-run — all CQL uses IF NOT EXISTS.
 
 Why this exists
 ---------------
@@ -11,7 +10,7 @@ This script connects, waits for the cluster to be ready,
 applies every .cql file in /schema in order, then validates
 the expected tables exist before exiting.
 
-Usage
+
 -----
   python setup/init_keyspace.py
 """
@@ -46,12 +45,12 @@ def wait_for_cassandra(retries=15, delay=10):
             session = cluster.connect()
             row = session.execute("SELECT release_version FROM system.local").one()
             cluster.shutdown()
-            print(f"  ✓  Cassandra {row[0]} is ready")
+            print(f" Cassandra {row[0]} is ready")
             return
         except NoHostAvailable:
             print(f"  ·  Attempt {attempt}/{retries} — retrying in {delay}s ...")
             time.sleep(delay)
-    print("  ✗  Cassandra did not become ready. Run: docker compose logs cassandra")
+    print(" Cassandra did not become ready. Run: docker compose logs cassandra")
     sys.exit(1)
 
 
@@ -73,28 +72,31 @@ def apply_cql_file(session, filepath):
     for stmt in statements:
         try:
             session.execute(stmt)
-            print(f"    ✓  {stmt.replace(chr(10), ' ')[:72]}")
+            print(f"      {stmt.replace(chr(10), ' ')[:72]}")
         except Exception as exc:
-            print(f"    ✗  FAILED: {exc}")
+            print(f"    FAILED: {exc}")
             sys.exit(1)
 
 
 def validate_tables(session):
     print("\n  Validating tables ...")
-    rows   = list(session.execute("DESCRIBE TABLES"))
-    tables = [r[0] for r in rows]
+    rows = session.execute(
+        "SELECT table_name FROM system_schema.tables WHERE keyspace_name = %s",
+        (KEYSPACE,),
+    )
+    tables = [r.table_name for r in rows]
     missing = [t for t in EXPECTED_TABLES if t not in tables]
     if missing:
-        print(f"  ✗  Missing: {missing}")
+        print(f" Missing: {missing}")
         sys.exit(1)
     for t in EXPECTED_TABLES:
-        print(f"    ✓  {t}")
+        print(f"    Success  {t}")
 
 
 def main():
-    print("\n  ══════════════════════════════════════════")
-    print("    RndCassandra — Schema Init")
-    print("  ══════════════════════════════════════════")
+    
+    print("RndCassandra :Schema Init")
+    
 
     wait_for_cassandra()
 

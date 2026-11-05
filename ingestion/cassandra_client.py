@@ -60,16 +60,11 @@ def prepare_statements(session: Session) -> dict:
         """),
 
         "upsert_alert": session.prepare("""
-            UPDATE alert_summary_by_site
-            SET
-                alert_count      = alert_count + 1,
-                max_pressure_psi = ?,
-                avg_temp_c       = ?,
-                min_flow_bpd     = ?
-            WHERE
-                site_id    = ?
-            AND alert_hour = ?
-            AND severity   = ?
-            AND device_id  = ?
+        UPDATE alert_summary_by_site
+        SET alert_count = alert_count + 1
+        WHERE site_id    = ?
+        AND alert_hour = ?
+        AND severity   = ?
+        AND device_id  = ?
         """),
     }
