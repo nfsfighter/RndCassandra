@@ -1,0 +1,12 @@
+# Let Git normalise text files automatically
+* text=auto
+
+# Files that run inside Linux containers must stay LF
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
