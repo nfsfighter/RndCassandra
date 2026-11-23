@@ -1,11 +1,11 @@
 """
 simulator/generator.py
-======================
+
 Generates one realistic sensor reading per device per timestamp.
-Stateless — each call is independent. No Cassandra dependency.
+Stateless each call is independent. No Cassandra dependency.
+Added Anomaly to have real world data for testing the alerting and dashboard.
 
 Signal model
-------------
   Base value  = device baseline x diurnal factor
   Noise       = Gaussian ±2% (natural sensor variation)
   Spike       = random event at device.anomaly_probability
@@ -19,6 +19,7 @@ from typing import Dict, Any
 
 from simulator.devices import Device
 
+ANOMALY_SCALE = 0.25   # fraction of device.anomaly_probability; ~0.75% of readings (test data with anomolies)
 
 def _diurnal(ts: datetime) -> float:
     """±5% multiplier based on hour of day. Peak at 14:00."""
@@ -30,7 +31,7 @@ def _diurnal(ts: datetime) -> float:
 def _spike(value: float, pct: float = 0.18) -> float:
     """Apply a sudden high or low spike."""
     direction = 1 if random.random() > 0.5 else -1
-    return value * (1 + direction * pct * random.uniform(0.5, 1.0))
+    return value * (1 + direction * pct * random.uniform(0.5, 1.0)) 
 
 
 def generate_reading(device: Device, ts: datetime) -> Dict[str, Any]:
@@ -44,11 +45,14 @@ def generate_reading(device: Device, ts: datetime) -> Dict[str, Any]:
     temp     = device.baseline_temp     * d * random.gauss(1.0, 0.015)
     flow     = device.baseline_flow         * random.gauss(1.0, 0.025)
 
-    if random.random() < device.anomaly_probability:
-        target = random.choice(["pressure", "temp", "flow"])
-        if target == "pressure": pressure = _spike(pressure, 0.20)
-        elif target == "temp":   temp     = _spike(temp,     0.15)
-        else:                    flow     = _spike(flow,     0.25)
+    
+    if random.random() < device.anomaly_probability * ANOMALY_SCALE:
+        kind = random.choice(["pressure_high", "pressure_low", "temp_high", "flow_low"])
+        over = random.uniform(1.02, 1.12)          # 2-12% beyond the threshold
+        if   kind == "pressure_high": pressure = device.pressure_high * over
+        elif kind == "pressure_low":  pressure = device.pressure_low  / over
+        elif kind == "temp_high":     temp     = device.temp_high     * over
+        else:                         flow     = device.flow_low      / over
 
     pressure = round(pressure, 2)
     temp     = round(temp, 2)
