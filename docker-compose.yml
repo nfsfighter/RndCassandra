@@ -22,5 +22,22 @@ services:
       retries: 10
       start_period: 60s
 
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: oilfield_grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER:     "admin"
+      GF_SECURITY_ADMIN_PASSWORD: "oilfield123"
+      GF_USERS_ALLOW_SIGN_UP:     "false"
+      GF_INSTALL_PLUGINS:         "hadesarchitect-cassandra-datasource"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      cassandra:
+        condition: service_healthy
+
 volumes:
   cassandra_data:
+  grafana_data:
